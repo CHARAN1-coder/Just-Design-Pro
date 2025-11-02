@@ -1,0 +1,310 @@
+<!doctype html>
+
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Just Design Pro</title>
+  <meta name="description" content="Just Design Pro - lightweight Canva-like editor (localStorage, templates, share, download)">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; background: #f3f6fb; }
+    .topbar { background: white; box-shadow: 0 2px 10px rgba(2,6,23,0.06); }
+    .sidebar { background: #fff; border-right: 1px solid rgba(15,23,42,0.05); }
+    .canvas-wrap { background: #e6eef8; display:flex; align-items:center; justify-content:center; padding:20px; }
+    .canvas-card { background:#fff; border-radius:12px; padding:12px; box-shadow: 0 8px 24px rgba(2,6,23,0.06); }
+    .btn { @apply px-3 py-2 rounded-md font-medium; }
+    .layer-item { cursor: pointer; }
+    /* small responsive tweaks */
+    @media (max-width:900px){ .sidebar{display:none;} .left-col{display:none;} }
+  </style>
+</head>
+<body class="min-h-screen">
+  <!-- Topbar -->
+  <header class="topbar sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-4">
+        <div class="text-xl font-bold text-sky-600">Just Design Pro</div>
+        <div class="text-sm text-gray-500">Create posters, cards & social graphics — offline</div>
+      </div>
+      <div class="flex items-center gap-3">
+        <button id="newDesign" class="btn bg-sky-600 text-white">New</button>
+        <button id="saveProject" class="btn border">Save</button>
+        <button id="loadProject" class="btn border">Load</button>
+        <input id="fileImport" type="file" accept="application/json,image/*" class="hidden" />
+        <button id="exportProject" class="btn border">Export JSON</button>
+        <button id="downloadPNG" class="btn bg-emerald-500 text-white">Download PNG</button>
+        <button id="shareWhatsApp" class="btn bg-green-600 text-white">Share WhatsApp</button>
+      </div>
+    </div>
+  </header>  <div class="max-w-7xl mx-auto grid grid-cols-12 gap-4 px-4 py-6">
+    <!-- Sidebar left tools -->
+    <aside class="col-span-3 sidebar p-4 rounded-lg">
+      <div class="card mb-4 p-4">
+        <h3 class="font-semibold mb-2">Templates</h3>
+        <div class="flex gap-2 mb-3">
+          <select id="templateCategory" class="border rounded p-2 w-full">
+            <option value="all">All</option>
+            <option value="birthday">Birthday</option>
+            <option value="poster">Poster</option>
+            <option value="social">Social</option>
+            <option value="custom">Custom</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-2" id="templateList" style="max-height:240px; overflow:auto"></div>
+        <div class="mt-3 text-sm text-gray-500">Generate many templates programmatically</div>
+        <div class="mt-2 flex gap-2">
+          <input id="genCount" type="number" min="1" value="50" class="border rounded p-2 w-24" />
+          <button id="genTemplates" class="btn border">Generate</button>
+        </div>
+      </div><div class="card mb-4 p-4">
+    <h3 class="font-semibold mb-2">Insert</h3>
+    <div class="flex flex-col gap-2">
+      <button id="addText" class="btn border">Add Text</button>
+      <button id="addImage" class="btn border">Upload Image</button>
+      <input id="imgUpload" type="file" accept="image/*" class="hidden" />
+      <button id="addRect" class="btn border">Rectangle</button>
+      <button id="addCircle" class="btn border">Circle</button>
+      <button id="addLine" class="btn border">Line</button>
+    </div>
+  </div>
+
+  <div class="card p-4">
+    <h3 class="font-semibold mb-2">Selected</h3>
+    <div id="selectedProps" class="text-sm text-gray-700">No selection</div>
+    <div class="mt-3 space-y-2">
+      <label class="block text-xs text-gray-500">Fill color</label>
+      <input id="fillColor" type="color" class="w-full h-8" />
+      <label class="block text-xs text-gray-500">Stroke color</label>
+      <input id="strokeColor" type="color" class="w-full h-8" />
+      <label class="block text-xs text-gray-500">Opacity</label>
+      <input id="objOpacity" type="range" min="0" max="1" step="0.05" value="1" />
+      <label class="block text-xs text-gray-500">Font size</label>
+      <input id="fontSize" type="number" min="8" value="28" class="border rounded p-2 w-full" />
+      <div class="flex gap-2">
+        <button id="bringForward" class="btn border">Forward</button>
+        <button id="sendBackward" class="btn border">Backward</button>
+      </div>
+      <div class="flex gap-2">
+        <button id="deleteObj" class="btn border text-red-600">Delete</button>
+        <button id="duplicateObj" class="btn border">Duplicate</button>
+      </div>
+    </div>
+  </div>
+
+</aside>
+
+<!-- Canvas area -->
+<section class="col-span-6">
+  <div class="canvas-wrap">
+    <div class="canvas-card">
+      <div id="canvasContainer" style="width:900px; height:600px; background:#fff; border-radius:8px; overflow:hidden;">
+        <canvas id="mainCanvas" width="900" height="600"></canvas>
+      </div>
+      <div class="mt-3 flex items-center justify-between">
+        <div class="small text-gray-500">Canvas: 900 x 600</div>
+        <div class="flex gap-2">
+          <button id="zoomIn" class="btn border">Zoom +</button>
+          <button id="zoomOut" class="btn border">Zoom -</button>
+          <button id="undo" class="btn border">Undo</button>
+          <button id="redo" class="btn border">Redo</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Right column: layers, templates & saved designs -->
+<aside class="col-span-3 p-4">
+  <div class="card p-4 mb-4">
+    <h3 class="font-semibold mb-2">Layers</h3>
+    <div id="layersList" style="max-height:300px; overflow:auto"></div>
+  </div>
+
+  <div class="card p-4 mb-4">
+    <h3 class="font-semibold mb-2">Templates / Saves</h3>
+    <div class="flex gap-2 mb-2">
+      <button id="saveTemplateBtn" class="btn border">Save Template</button>
+      <button id="loadTemplateBtn" class="btn border">Load Template</button>
+    </div>
+    <div id="savedList" style="max-height:200px; overflow:auto"></div>
+  </div>
+
+  <div class="card p-4">
+    <h3 class="font-semibold mb-2">Quick Export</h3>
+    <div class="flex gap-2">
+      <button id="exportPNG" class="btn bg-emerald-500 text-white">PNG</button>
+      <button id="exportJPG" class="btn bg-sky-500 text-white">JPG</button>
+    </div>
+    <div class="mt-2">
+      <button id="shareLink" class="btn border w-full">Copy Share Link</button>
+    </div>
+  </div>
+</aside>
+
+  </div>  <!-- Footer -->  <footer class="max-w-7xl mx-auto px-4 py-4 text-center text-sm text-gray-500">Made by CHARAN • Just Design Pro — works offline, export & share</footer>  <!-- Libraries -->  <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.0/fabric.min.js"></script>  <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>  <script>
+    // --- App initialization ---
+    const canvas = new fabric.Canvas('mainCanvas', { backgroundColor: '#ffffff', preserveObjectStacking: true });
+    canvas.setHeight(600); canvas.setWidth(900);
+
+    // state
+    const STORAGE_KEY = 'just_design_pro_v1';
+    let history = { undo: [], redo: [] };
+
+    // helper: push to history (store JSON)
+    function pushHistory(){ try{ const json = canvas.toJSON(['id']); history.undo.push(json); if(history.undo.length>100) history.undo.shift(); history.redo = []; }catch(e){} }
+
+    // undo/redo
+    document.getElementById('undo').addEventListener('click', ()=>{
+      if(history.undo.length===0) return; const last = history.undo.pop(); history.redo.push(canvas.toJSON()); canvas.loadFromJSON(last, ()=>{ canvas.renderAll(); updateLayers(); });
+    });
+    document.getElementById('redo').addEventListener('click', ()=>{
+      if(history.redo.length===0) return; const next = history.redo.pop(); history.undo.push(canvas.toJSON()); canvas.loadFromJSON(next, ()=>{ canvas.renderAll(); updateLayers(); });
+    });
+
+    // new design
+    document.getElementById('newDesign').addEventListener('click', ()=>{ if(!confirm('Start a new design? Current unsaved changes will be lost.')) return; canvas.clear(); canvas.setBackgroundColor('#ffffff'); pushHistory(); saveToLocal(); updateLayers(); });
+
+    // save/load/export
+    function saveToLocal(){ const data = canvas.toJSON(['id']); localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); alert('Saved locally'); }
+    document.getElementById('saveProject').addEventListener('click', ()=>{ saveToLocal(); pushHistory(); });
+    document.getElementById('loadProject').addEventListener('click', ()=>{
+      const raw = localStorage.getItem(STORAGE_KEY); if(!raw){ alert('No saved project'); return; }
+      canvas.loadFromJSON(JSON.parse(raw), ()=>{ canvas.renderAll(); updateLayers(); });
+    });
+
+    document.getElementById('exportProject').addEventListener('click', ()=>{
+      const data = JSON.stringify(canvas.toJSON(['id']), null, 2);
+      const blob = new Blob([data], {type:'application/json'}); saveAs(blob, 'just-design-project.json');
+    });
+
+    document.getElementById('fileImport').addEventListener('change', (e)=>{
+      const f = e.target.files[0]; if(!f) return; const reader = new FileReader(); reader.onload = ev=>{
+        try{ const obj = JSON.parse(ev.target.result); canvas.loadFromJSON(obj, ()=>{ canvas.renderAll(); updateLayers(); }); }catch(err){ alert('Imported file is not a project JSON'); }
+      }; reader.readAsText(f);
+    });
+
+    // download image
+    function downloadImage(type='png'){
+      const data = canvas.toDataURL({ format: type, multiplier:2 });
+      const a = document.createElement('a'); a.href = data; a.download = `just-design-${Date.now()}.${type}`; a.click();
+    }
+    document.getElementById('downloadPNG').addEventListener('click', ()=> downloadImage('png'));
+    document.getElementById('exportPNG').addEventListener('click', ()=> downloadImage('png'));
+    document.getElementById('exportJPG').addEventListener('click', ()=> downloadImage('jpeg'));
+
+    // Share via WhatsApp (mobile): generate data URL and open WA share with image as link
+    document.getElementById('shareWhatsApp').addEventListener('click', async ()=>{
+      const dataUrl = canvas.toDataURL({ format: 'png', multiplier:1.5 });
+      // convert to blob and upload to temporary hosting is required for WA image share; fallback: share link with data URL text
+      const text = encodeURIComponent('Check my design: ' + dataUrl);
+      const url = `https://api.whatsapp.com/send?text=${text}`;
+      window.open(url, '_blank');
+    });
+
+    // Copy share link (data URL) - be careful with size
+    document.getElementById('shareLink').addEventListener('click', ()=>{
+      const url = canvas.toDataURL({ format:'png', multiplier:1.5 }); navigator.clipboard.writeText(url).then(()=> alert('Image data URL copied to clipboard (may be large)')); });
+
+    // zoom
+    let zoom = 1;
+    document.getElementById('zoomIn').addEventListener('click', ()=>{ zoom = Math.min(2, zoom+0.1); canvas.setZoom(zoom); });
+    document.getElementById('zoomOut').addEventListener('click', ()=>{ zoom = Math.max(0.4, zoom-0.1); canvas.setZoom(zoom); });
+
+    // add text
+    document.getElementById('addText').addEventListener('click', ()=>{
+      const txt = new fabric.IText('Double-click to edit', { left: 150, top: 100, fill:'#111', fontSize:28, id: makeId('txt') }); canvas.add(txt); canvas.setActiveObject(txt); pushHistory(); updateLayers(); });
+
+    // add shapes
+    document.getElementById('addRect').addEventListener('click', ()=>{ const r = new fabric.Rect({ left:120, top:80, width:200, height:120, fill:'#f97316', id: makeId('rect') }); canvas.add(r); canvas.setActiveObject(r); pushHistory(); updateLayers(); });
+    document.getElementById('addCircle').addEventListener('click', ()=>{ const c = new fabric.Circle({ left:160, top:120, radius:60, fill:'#60a5fa', id: makeId('circ') }); canvas.add(c); canvas.setActiveObject(c); pushHistory(); updateLayers(); });
+    document.getElementById('addLine').addEventListener('click', ()=>{ const l = new fabric.Line([50,50,200,200], { left: 100, top: 50, stroke:'#111', strokeWidth:3, id: makeId('line') }); canvas.add(l); canvas.setActiveObject(l); pushHistory(); updateLayers(); });
+
+    // upload image
+    document.getElementById('addImage').addEventListener('click', ()=> document.getElementById('imgUpload').click());
+    document.getElementById('imgUpload').addEventListener('change', (e)=>{
+      const f = e.target.files[0]; if(!f) return; const reader = new FileReader(); reader.onload = ev=>{
+        fabric.Image.fromURL(ev.target.result, img=>{ img.set({ left:120, top:80, scaleX:0.6, scaleY:0.6, id: makeId('img') }); canvas.add(img); canvas.setActiveObject(img); pushHistory(); updateLayers(); });
+      }; reader.readAsDataURL(f);
+    });
+
+    // layers
+    function updateLayers(){ const list = document.getElementById('layersList'); list.innerHTML = ''; const objs = canvas.getObjects().slice().reverse(); objs.forEach((o,i)=>{ const div = document.createElement('div'); div.className='p-2 border rounded mb-2 layer-item flex items-center justify-between'; div.innerHTML = `<div><strong>${escape(o.type || 'obj')}</strong> <div class="small muted">${o.id||''}</div></div><div class="flex gap-2"><button class="btn bring" data-id="${o.id}">Up</button><button class="btn send" data-id="${o.id}">Down</button></div>`; list.appendChild(div); div.querySelector('.bring').addEventListener('click', ()=>{ canvas.bringForward(o); canvas.renderAll(); updateLayers(); pushHistory(); }); div.querySelector('.send').addEventListener('click', ()=>{ canvas.sendBackwards(o); canvas.renderAll(); updateLayers(); pushHistory(); }); });
+    }
+
+    // selected object properties
+    canvas.on('selection:created', showSelection); canvas.on('selection:updated', showSelection); canvas.on('selection:cleared', ()=>{ document.getElementById('selectedProps').innerText = 'No selection'; });
+    function showSelection(e){ const o = canvas.getActiveObject(); if(!o) return; document.getElementById('selectedProps').innerText = `Type: ${o.type} • id:${o.id||''}`; document.getElementById('fillColor').value = rgbToHex(o.fill || '#ffffff'); document.getElementById('strokeColor').value = rgbToHex(o.stroke || '#000000'); document.getElementById('objOpacity').value = o.opacity || 1; if(o.type === 'i-text' || o.type==='textbox' || o.type==='text') document.getElementById('fontSize').value = o.fontSize || 28; }
+
+    function rgbToHex(v){ try{ if(!v) return '#000000'; if(v.startsWith('#')) return v; const m = v.match(/rgba?\((\d+),\s?(\d+),\s?(\d+)/); if(m) return '#'+[1,2,3].map(i=>parseInt(m[i]).toString(16).padStart(2,'0')).join(''); return '#000000'; }catch(e){return '#000000';} }
+
+    // change props controls
+    document.getElementById('fillColor').addEventListener('change', (e)=>{ const o=canvas.getActiveObject(); if(!o) return; o.set('fill', e.target.value); canvas.requestRenderAll(); pushHistory(); });
+    document.getElementById('strokeColor').addEventListener('change', (e)=>{ const o=canvas.getActiveObject(); if(!o) return; o.set('stroke', e.target.value); canvas.requestRenderAll(); pushHistory(); });
+    document.getElementById('objOpacity').addEventListener('input', (e)=>{ const o=canvas.getActiveObject(); if(!o) return; o.set('opacity', parseFloat(e.target.value)); canvas.requestRenderAll(); pushHistory(); });
+    document.getElementById('fontSize').addEventListener('change', (e)=>{ const o=canvas.getActiveObject(); if(!o||!('fontSize' in o)) return; o.set('fontSize', parseInt(e.target.value)); canvas.requestRenderAll(); pushHistory(); });
+    document.getElementById('deleteObj').addEventListener('click', ()=>{ const o=canvas.getActiveObject(); if(!o) return; canvas.remove(o); pushHistory(); updateLayers(); });
+    document.getElementById('duplicateObj').addEventListener('click', ()=>{ const o=canvas.getActiveObject(); if(!o) return; o.clone(cloned=>{ cloned.set({ left: o.left+20, top: o.top+20, id: makeId('dup') }); canvas.add(cloned); canvas.setActiveObject(cloned); pushHistory(); updateLayers(); }); });
+    document.getElementById('bringForward').addEventListener('click', ()=>{ const o=canvas.getActiveObject(); if(!o) return; canvas.bringForward(o); canvas.renderAll(); updateLayers(); pushHistory(); });
+    document.getElementById('sendBackward').addEventListener('click', ()=>{ const o=canvas.getActiveObject(); if(!o) return; canvas.sendBackwards(o); canvas.renderAll(); updateLayers(); pushHistory(); });
+
+    // generate programmatic templates
+    document.getElementById('genTemplates').addEventListener('click', ()=>{
+      const n = parseInt(document.getElementById('genCount').value||50,10); const cat = document.getElementById('templateCategory').value;
+      generateTemplates(n, cat);
+    });
+
+    let templatesStore = JSON.parse(localStorage.getItem('jdp_templates_v1')||'[]');
+    function generateTemplates(n, cat){ for(let i=0;i<n;i++){ const tpl = { id: makeId('tpl'), name:`${cat||'design'} #${i+1}`, width:900, height:600, bg: randomGradient(), elements: [ { type:'text', text:`${cat||'Hello'} #${i+1}`, left: 450, top: 200, fontSize: 36, color: '#ffffff' } ] }; templatesStore.unshift(tpl); } localStorage.setItem('jdp_templates_v1', JSON.stringify(templatesStore)); renderTemplateList(); alert(`Generated ${n} templates`); }
+
+    function renderTemplateList(){ const list = document.getElementById('templateList'); list.innerHTML=''; templatesStore.slice(0,100).forEach(t=>{ const div=document.createElement('div'); div.className='p-1 border rounded cursor-pointer'; div.innerHTML=`<div style="height:60px; background:${t.bg}; border-radius:6px; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:600">${escapeHtml(t.name)}</div>`; div.addEventListener('click', ()=> loadTemplateToCanvas(t)); list.appendChild(div); }); }
+    function loadTemplateToCanvas(tpl){ canvas.clear(); canvas.setBackgroundImage('', canvas.renderAll.bind(canvas)); // draw background
+      const bg = new fabric.Rect({ left:0, top:0, width:tpl.width, height:tpl.height, fill: tpl.bg, selectable:false, evented:false, id: makeId('bg') }); canvas.add(bg);
+      (tpl.elements||[]).forEach(el=>{ if(el.type==='text'){ const txt = new fabric.IText(el.text, { left: el.left, top: el.top, fontSize: el.fontSize||36, fill: el.color||'#000', id: makeId('txt') }); canvas.add(txt); } }); canvas.renderAll(); pushHistory(); updateLayers(); }
+    renderTemplateList();
+
+    // save/load template as user saved
+    document.getElementById('saveTemplateBtn').addEventListener('click', ()=>{
+      const name = prompt('Template name'); if(!name) return; const tpl = canvas.toJSON(['id']); tpl.name = name; templatesStore.unshift(tpl); localStorage.setItem('jdp_templates_v1', JSON.stringify(templatesStore)); renderSavedList(); alert('Template saved');
+    });
+    function renderSavedList(){ const el = document.getElementById('savedList'); el.innerHTML=''; templatesStore.slice(0,50).forEach((t,i)=>{ const d=document.createElement('div'); d.className='p-2 border rounded mb-2 flex justify-between items-center'; d.innerHTML = `<div>${escapeHtml(t.name||t.id||'Template')}</div><div class="flex gap-2"><button class='btn load-tpl' data-i='${i}'>Use</button><button class='btn del-tpl' data-i='${i}'>Del</button></div>`; el.appendChild(d); d.querySelector('.load-tpl').addEventListener('click', ()=> loadTemplateToCanvas(templatesStore[i])); d.querySelector('.del-tpl').addEventListener('click', ()=>{ if(confirm('Delete template?')){ templatesStore.splice(i,1); localStorage.setItem('jdp_templates_v1', JSON.stringify(templatesStore)); renderSavedList(); } }); }); }
+    renderSavedList();
+
+    // save current project to local storage key per user
+    function makeId(prefix='id'){ return prefix+'_'+Math.random().toString(36).slice(2,9); }
+    function escapeHtml(s){ return String(s||'').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[m])); }
+    function randomGradient(){ const a = ['#fde68a','#fed7aa','#fce7f3','#e0f2fe','#dcfce7']; const b = ['#fca5a5','#f59e0b','#f472b6','#60a5fa','#34d399']; return `linear-gradient(135deg, ${a[Math.floor(Math.random()*a.length)]}, ${b[Math.floor(Math.random()*b.length)]})`; }
+
+    // layers update on object add/remove
+    canvas.on('object:added', ()=>{ updateLayers(); pushHistory(); saveToLocal(); });
+    canvas.on('object:removed', ()=>{ updateLayers(); pushHistory(); saveToLocal(); });
+    canvas.on('object:modified', ()=>{ updateLayers(); pushHistory(); saveToLocal(); });
+
+    // export project
+    document.getElementById('exportProject').addEventListener('click', ()=>{ const data = JSON.stringify(canvas.toJSON(['id']), null, 2); const blob = new Blob([data], {type:'application/json'}); saveAs(blob, 'just-design-project.json'); });
+
+    // Load project with input file
+    document.getElementById('fileImport').addEventListener('change', (e)=>{ const f=e.target.files[0]; if(!f) return; const reader=new FileReader(); reader.onload = ev=>{ try{ const obj = JSON.parse(ev.target.result); canvas.loadFromJSON(obj, ()=>{ canvas.renderAll(); updateLayers(); }); }catch(err){ // maybe it's an image
+          const url = URL.createObjectURL(f); fabric.Image.fromURL(url, img=>{ img.scaleToWidth(600); canvas.add(img); canvas.renderAll(); updateLayers(); }); } }; reader.readAsText(f); });
+
+    // share link generation (project JSON as base64) - careful size
+    document.getElementById('shareLink').addEventListener('click', ()=>{ const json = JSON.stringify(canvas.toJSON()); const b64 = btoa(unescape(encodeURIComponent(json))); const link = location.origin + location.pathname + '#project=' + b64; navigator.clipboard.writeText(link).then(()=> alert('Share link copied')); });
+
+    // load from URL if present
+    (function loadFromHash(){ if(location.hash.startsWith('#project=')){ try{ const b64 = location.hash.replace('#project=',''); const json = decodeURIComponent(escape(atob(b64))); const obj = JSON.parse(json); canvas.loadFromJSON(obj, ()=>{ canvas.renderAll(); updateLayers(); }); }catch(e){ console.warn('Failed to load project from URL'); } } })();
+
+    // utility: convert rgb to hex already done above
+
+    // initial push history
+    pushHistory();
+
+    // autosave every 10s
+    setInterval(()=> saveToLocal(), 10000);
+
+    // keyboard shortcuts
+    document.addEventListener('keydown', (e)=>{ if((e.ctrlKey||e.metaKey) && e.key==='s'){ e.preventDefault(); saveToLocal(); alert('Saved'); } if((e.ctrlKey||e.metaKey) && e.key==='z'){ document.getElementById('undo').click(); } if((e.ctrlKey||e.metaKey) && e.key==='y'){ document.getElementById('redo').click(); } if(e.key==='Delete'){ const o=canvas.getActiveObject(); if(o){ canvas.remove(o); updateLayers(); pushHistory(); } } });
+
+  </script></body>
+</html>
